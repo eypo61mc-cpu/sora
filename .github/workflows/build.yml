@@ -1,0 +1,26 @@
+name: Build Sora
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: debian:bookworm
+      options: --privileged
+    steps:
+      - run: |
+          apt-get update
+          apt-get install -y live-build
+          mkdir sora && cd sora
+          lb config --distribution bookworm --architectures amd64 \
+            --binary-images iso-hybrid --bootloaders syslinux \
+            --debian-installer none --apt-recommends false \
+            --archive-areas "main contrib non-free non-free-firmware" \
+            --iso-application Sora --iso-volume Sora --image-name sora
+          mkdir -p config/package-lists config/includes.chroot/etc
+          printf 'linux-image-amd64\nlive-boot\nsystemd-sysv\nxorg\nxserver-xorg-video-ati\nfirmware-amd-graphics\nxfce4\nlightdm\nnetwork-manager-gnome\nfirmware-atheros\nfirmware-iwlwifi\nfirmware-realtek\nxfce4-terminal\nthunar\n' > config/package-lists/sora.list.chroot
+          printf 'NAME="Sora"\nPRETTY_NAME="Sora"\nID=sora\nID_LIKE=debian\n' > config/includes.chroot/etc/os-release
+          lb build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sora-iso
+          path: sora/*.iso
